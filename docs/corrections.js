@@ -100,9 +100,16 @@ function open(id, n){
     ${token ? '' : `<div class="fixrow"><label class="wide">GitHub access token <input name="token" type="password" autocomplete="off" spellcheck="false"></label>
       <label class="check"><input name="keep" type="checkbox" checked> remember in this browser</label></div>
       <div class="fixhelp">Saving commits the correction to <a href="https://github.com/${REPO}" target="_blank" rel="noopener">${REPO}</a>, so it needs
-      a GitHub account with write access to that repository. Make a
-      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>
-      limited to that one repository with the permission “Contents: Read and write”, and paste it here. It is kept in this browser only and sent only to github.com.</div>`}
+      a GitHub account with write access to that repository, and an access token, made once:
+      <ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">New fine-grained token</a> at GitHub
+        and set <b>Resource owner</b> to <b>${REPO.split('/')[0]}</b> (not your own account).</li>
+      <li>Under <b>Repository access</b> choose <b>Only select repositories</b> and pick <b>${REPO.split('/')[1]}</b>.
+        Until this is done, the permission in step 3 is not offered.</li>
+      <li>Under <b>Permissions</b>, add the repository permission <b>Contents</b> and set it to <b>Read and write</b>.</li></ol>
+      Generate the token and paste it above. It is kept in this browser only and sent only to github.com. When it expires
+      (after 30 days, unless you chose otherwise) this box comes back and you paste a new one.
+      If ${REPO.split('/')[0]} is not offered as resource owner, a <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">classic token</a>
+      with only <b>public_repo</b> ticked also works.</div>`}
     <div class="fixrow"><button type="submit" class="btn primary">Save</button>
       <button type="button" class="btn" data-act="cancel">Cancel</button>
       ${token ? `<span class="fixhelp">Saves to GitHub with the token kept in this browser. <a href="#" data-act="forget">Forget the token</a></span>` : ''}</div>
@@ -170,6 +177,8 @@ function init(c){
 .fixiast{font-family:var(--font);font-style:italic;font-size:19px;color:var(--accent);padding-bottom:6px;flex:1}
 .fixhelp{font-size:12.5px;color:var(--muted);line-height:1.45;margin-bottom:10px;max-width:60em}
 .fixrow .fixhelp{margin:0}
+.fixhelp ol{margin:6px 0;padding-left:22px}
+.fixhelp li{margin-bottom:3px}
 .fixhelp a,.fixmsg a{color:var(--accent)}
 .fixform .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
 .fixform .btn:disabled{opacity:.55;cursor:default}
