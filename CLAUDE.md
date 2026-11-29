@@ -223,11 +223,29 @@ If you change `parse.py`, re-run from step 3 (`parse.py` → `index_fix.py` → 
   spellings are the book's (1972).
 - Commits end with the Co-Authored-By line. Work on a branch and open a PR. PR #1 was merged by the owner.
 
+## Headword corrections from the web pages (added 29 Nov 2026)
+
+Both public pages have a **✎ correct** button beside every headword. An editor with write access to the repo corrects the
+reading (or confirms it) in a small form; the page commits the change to `main` through the GitHub API, with the editor's own
+access token, which stays in their browser (`localStorage`). No server is involved.
+
+- `docs/corrections.js` (hand-written, shared by both pages): the form, the token, the commit.
+- `docs/<book>/corrections.json`: the corrections, one record a line: `{"id", "n", "old", "deva", "iast", "note", "by", "date"}`
+  (`n` = which headword of a Singh & Chunekar entry; the Śabdakośa has no `iast`, it is derived). A record equal to `old`
+  means "reading confirmed". **These files are edited from the web: `git pull` before working, and never overwrite them.**
+- The pages apply the file when they load (`applyFix` in each `template.html`): a corrected headword gets status ok, and in the
+  Śabdakośa its sub-entries' full forms follow it. So the generated pages need no rebuild after a correction.
+- `apply_corrections.py` (repo root) writes the corrections into `*/data/` (JSON and CSV). Run it after pulling corrections and
+  after any rebuild of the data, then run both `check_public.py`. The data files lag behind the pages until it is run.
+- `test_corrections.py`: browser test with GitHub mocked. `singh-chunekar-1972/pipeline/retemplate.py`: puts the existing
+  public page's data into a changed `template.html` without the private OCR.
+- The token is readable by any script on `sushrutaproject.github.io`, so editors should use a fine-grained token limited to this
+  repo with "Contents: Read and write" only.
+
 ## Singh & Chunekar: optional refinements (low priority; it works well, do only if asked)
 
-1. **Corrections layer.** No mechanism yet. Proposal: `singh-chunekar-1972/corrections.csv`
-   (`entry_id, field, old, new, source, note`) applied at the end of `build.py`, so that corrections survive re-runs. Then work through
-   the 214 `check` headwords against the IIIF crops (a small review page listing crop + current reading would help).
+1. **Corrections layer.** Done for headwords: see "Headword corrections from the web pages" above. Still to do: work through
+   the 214 `check` headwords against the IIIF crops with the ✎ button.
 2. **Four missed headwords** (folded into the previous entry): entry 361 → KĀKODU(DU)MBARIKĀ (p. 89); 914 → NĀDEYĪ (p. 222);
    1597 → ŚITIVĀ(-MĀ)RAKA (p. 398); 1652 → ŚLEṢMĀTAKĪ (p. 413). The causes are a heading glued to the previous line, and
    trailing junk `ा`/`ल्‍` (ZWJ). See `parse.py: stage1` (`JUNK_TOK`, split-heading logic).

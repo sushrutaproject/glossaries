@@ -141,6 +141,7 @@ mark{background:var(--hl);color:inherit;border-radius:2px}
   <div id="view"></div>
 </main>
 <script id="data" type="application/json">__DATA__</script>
+<script src="../corrections.js"></script>
 <script>
 const ITEM = "ayurvediya-sabdakosa-v-1-1968";
 const ARCHIVE = "https://archive.org/details/" + ITEM;
@@ -179,6 +180,20 @@ const E = D.e.map((r,i) => ({id:i+1, deva:r[0], g:r[1], p:r[2], col:r[3], status
 const byId = id => E[id-1];
 const EE = E.filter(e => e.deva);                   // an id left out of the data has an empty row
 for(const e of E){ e.iast = deva2iast(e.deva); e.k = fold(e.iast); if(e.parent) byId(e.parent).kids.push(e.id); }
+// ---------- corrections made by hand (corrections.json, see ../corrections.js) ----------
+const FIX = window.Corrections;
+let current = 1;
+function applyFix(list){
+  const set = (e, deva) => { if(e.orig === undefined){ e.orig = e.deva; e.ostatus = e.status; } e.deva = deva; };
+  for(const e of E) if(e.orig !== undefined){ e.deva = e.orig; e.status = e.ostatus; }
+  for(const e of E) e.fixed = false;
+  for(const c of list){ const e = byId(c.id); if(!e || !e.deva) continue; set(e, c.deva); e.status = 'ok'; e.fixed = true; }
+  // a corrected headword also corrects the full forms of its sub-entries, which begin with it
+  for(const c of list){ const e = byId(c.id); if(!e || !e.fixed || e.orig === e.deva) continue;
+    for(const k of e.kids){ const x = byId(k);
+      if(!x.fixed && !x.form && x.deva.startsWith(e.orig)) set(x, e.deva + x.deva.slice(e.orig.length)); } }
+  for(const e of E) if(e.orig !== undefined){ e.iast = deva2iast(e.deva); e.k = fold(e.iast); }
+}
 // citations: [entry, text, sthana, chapter, verse, commentator], the three names as numbers into D.t, D.s, D.c
 for(const r of D.r) byId(r[0]).refs.push(r);
 
@@ -241,7 +256,7 @@ const loc = r => (D.s[r[2]] ? D.s[r[2]] + ' ' : '') + r[3] + (r[4]==='' ? '' : (
 
 // ---------- entry view ----------
 function showEntry(id){
-  const e = byId(id); if(!e || !e.deva) return;
+  const e = byId(id); if(!e || !e.deva) return; current = id;
   document.querySelectorAll('.item.sel').forEach(x=>x.classList.remove('sel'));
   const it = document.querySelector(`.item[data-id="${id}"]`); if(it) it.classList.add('sel');
   const par = e.parent ? byId(e.parent) : null;
@@ -256,7 +271,8 @@ function showEntry(id){
       (D.c[r[5]] ? ` <span class="c">(${esc(D.c[r[5]])})</span>` : '')).join('; ') + '</div>').join('');
   const link = x => `<a class="ref" data-go="${x.id}"><span class="deva" lang="sa">${esc(x.deva)}</span> <i>${esc(x.iast)}</i></a>`;
   $('#view').innerHTML = `
-    <p class="hw"><span class="deva" lang="sa">${esc(e.deva)}${e.variant ? esc(e.variant) : ''}</span><span class="iast">${esc(e.iast)}</span><span class="g">${gen(e)}</span></p>
+    <p class="hw"><span class="deva" lang="sa">${esc(e.deva)}${e.variant ? esc(e.variant) : ''}</span><span class="iast">${esc(e.iast)}</span><span class="g">${gen(e)}</span>${FIX ? FIX.button(0) : ''}</p>
+    ${FIX ? FIX.note(id, 0) : ''}<div id="fixbox"></div>
     <div class="meta"><span>Book ${place(e)}</span>
       <a href="${viewer(e.p)}" target="_blank" rel="noopener">page at archive.org ↗</a><span>entry ${e.id.toLocaleString()} of ${EE.length.toLocaleString()}</span></div>
     ${flag}
@@ -291,7 +307,9 @@ function showAbout(){
    The glosses are not transcribed: each entry shows its own piece of the page image, served live from the Internet Archive; click it for the whole page.</li>
    <li><b>How the headwords were read.</b> The pages were read by OCR (Tesseract 5) three times and compared with the word list of Monier-Williams’
    dictionary. The ${eye.toLocaleString()} headwords on which the OCR readings disagreed, or which Monier-Williams does not list, were then read
-   from the scan by Claude, an AI model. No headword has been proofread by a person.</li>
+   from the scan by Claude, an AI model. ${FIX && FIX.count() ? FIX.count().toLocaleString() + ' headwords have since been corrected or confirmed by hand.' : 'No headword has yet been proofread by a person.'}</li>
+   <li><b>Corrections.</b> The <b>✎ correct</b> button beside a headword lets an editor of the project correct the reading, or confirm it, against the scan.
+   The correction is saved to the project’s repository at GitHub and shown here to everyone; it needs a GitHub account with write access.</li>
    <li><span class="dot ok"></span>${n.ok.toLocaleString()} readings have independent support;
    <span class="dot probable"></span>${n.probable.toLocaleString()} are probably right but unconfirmed;
    <span class="dot check"></span>${n.check.toLocaleString()} are doubtful. Even among the first group a few per cent will be wrong: check the image.</li>
@@ -304,7 +322,7 @@ function showAbout(){
    <li><b>Gaps.</b> Six pages could not be divided into columns and are missing (book pp. 72, 310, 357, 463, 655, 797), as are the front matter,
    the appendix and the tables at the end.</li>
    <li>Data and code: <a href="https://github.com/sushrutaproject/glossaries" target="_blank" rel="noopener">github.com/sushrutaproject/glossaries</a>.
-   Corrections welcome as GitHub issues.</li>
+   Other readers: corrections are welcome as <a href="https://github.com/sushrutaproject/glossaries/issues" target="_blank" rel="noopener">GitHub issues</a>.</li>
   </ul></div>`;
 }
 
@@ -330,6 +348,12 @@ $('#theme').onclick = () => { const r=document.documentElement;
 run();
 let last = null; try{ last = +localStorage.getItem('as-last'); }catch(_){}
 showEntry(last >= 1 && last <= E.length && byId(last).deva ? last : 1);
+if(FIX) FIX.init({path: 'docs/ayurvediya-sabdakosa-1968/corrections.json', label: 'Śabdakośa', iast: false, deva2iast,
+  current: () => current,
+  get: id => { const e = byId(id); return {deva: e.deva, iast: e.iast, orig: {deva: e.orig === undefined ? e.deva : e.orig}}; },
+  valid: deva => /^[ऀ-ॿ()]{1,40}$/.test(deva) ? '' : 'The headword must be a single word in Devanāgarī.',
+  apply: applyFix,
+  refresh: id => { const keep = $('#list').scrollTop; run(); $('#list').scrollTop = keep; if(mode !== 'about') showEntry(id || current); }});
 </script>
 </body>
 </html>

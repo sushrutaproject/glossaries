@@ -136,6 +136,7 @@ mark{background:var(--hl);color:inherit;border-radius:2px}
   <div id="view"></div>
 </main>
 <script id="data" type="application/json">__DATA__</script>
+<script src="../corrections.js"></script>
 <script>
 const PDF = "__PDF__";
 const ARCHIVE = "https://archive.org/details/Singh-Chunekar-1972";
@@ -168,9 +169,12 @@ const isDeva = s => /[ऀ-ॿ]/.test(s);
 const qkey = s => fold(isDeva(s) ? deva2iast(s) : s).replace(/\s+/g,' ').trim();
 
 // ---------- search indexes ----------
-for(const e of E){
+const headKeys = e => {
   e.hkeys = e.heads.map(h => fold(h.iast).replace(/\s|\(\d+\)/g,''));
   e.hdeva = e.heads.map(h => h.deva).join(' ');
+};
+for(const e of E){
+  headKeys(e);
   e.also = e.also || [];
   e.identk = fold(e.ident.concat(e.also).join(' '));
   e.fullraw = [e.heads.map(h=>h.iast+' '+h.deva).join(' '), e.ident.join(' '),
@@ -179,6 +183,26 @@ for(const e of E){
   e.bp = e.pdf.map(p => p - 24);
 }
 const refIdx = D.refs;   // [entry, text, sthana, chapter, verse]
+
+// ---------- corrections made by hand (corrections.json, see ../corrections.js); public page only ----------
+const FIX = D.public ? window.Corrections : null;
+const RANK = {ok:0, probable:1, check:2};
+function applyFix(list){
+  for(const e of E){
+    if(e.ostatus === undefined) continue;
+    e.status = e.ostatus; for(const h of e.heads) if(h.orig){ h.deva = h.orig.deva; h.iast = h.orig.iast; h.status = h.orig.status; h.fixed = false; }
+    headKeys(e);
+  }
+  for(const c of list){
+    const e = byId.get(c.id), h = e && e.heads[c.n || 0]; if(!h) continue;
+    if(e.ostatus === undefined) e.ostatus = e.status;
+    if(!h.orig) h.orig = {deva: h.deva, iast: h.iast, status: h.status};
+    h.deva = c.deva; if(c.iast) h.iast = c.iast; h.status = 'ok'; h.fixed = true;
+    // the entry's mark is that of its least certain headword; those not yet checked keep the entry's old mark
+    e.status = e.heads.reduce((w, x) => { const s = x.fixed ? 'ok' : (x.status || e.ostatus); return RANK[s] > RANK[w] ? s : w; }, 'ok');
+    headKeys(e);
+  }
+}
 
 // ---------- state ----------
 let mode = 'head', current = null;
@@ -341,7 +365,8 @@ function showEntry(id, q){
       OCR read the roman capitals as <i>${esc(e.heads.map(h=>h.roman).join(', '))}</i>.</div>`;
   const er = erratumFor(e);
   $('#view').innerHTML = `
-    <p class="hw">${e.heads.map(h=>`<span class="deva">${esc(h.deva)}</span><span class="iast">${esc(h.iast)}</span>`).join('<br>')}</p>
+    <p class="hw">${e.heads.map((h,n)=>`<span class="deva">${esc(h.deva)}</span><span class="iast">${esc(h.iast)}</span>${FIX ? FIX.button(n) : ''}`).join('<br>')}</p>
+    ${FIX ? e.heads.map((h,n) => FIX.note(id, n)).join('') : ''}<div id="fixbox"></div>
     <div class="meta"><span>Book ${bpLabel(e)}</span>
       ${PDF ? `<a href="${PDF}#page=${e.pdf[0]}" target="_blank">PDF p. ${e.pdf[0]} ↗</a>` : ''}
       <a href="${viewer(e.pdf[0])}" target="_blank" rel="noopener">page at archive.org ↗</a><span>entry ${e.id} of ${E.length}</span></div>
@@ -392,7 +417,9 @@ function showAbout(){
    and citations, but not the authors’ discussion: read that in the scan. Botanical names are those of the book’s own Latin index found
    within the entry.</li>
    <li>Data and code: <a href="https://github.com/sushrutaproject/glossaries" target="_blank" rel="noopener">github.com/sushrutaproject/glossaries</a>.
-   Corrections welcome as GitHub issues.</li>` : ''}
+   Other readers: corrections are welcome as <a href="https://github.com/sushrutaproject/glossaries/issues" target="_blank" rel="noopener">GitHub issues</a>.</li>
+   <li><b>Corrections.</b> The <b>✎ correct</b> button beside a headword lets an editor of the project correct the reading, or confirm it, against the scan${FIX && FIX.count() ? ' (' + FIX.count() + ' so far)' : ''}.
+   The correction is saved to the project’s repository at GitHub and shown here to everyone; it needs a GitHub account with write access.</li>` : ''}
   </ul></div>`;
 }
 
@@ -429,6 +456,13 @@ $('#theme').onclick = () => { const r=document.documentElement;
 run();
 let last = null; try{ last = +localStorage.getItem('bt-last'); }catch(_){}
 showEntry(byId.has(last) ? last : 1);
+if(FIX) FIX.init({path: 'docs/singh-chunekar-1972/corrections.json', label: 'Singh & Chunekar', iast: true, deva2iast,
+  current: () => current.id,
+  get: (id, n) => { const h = byId.get(id).heads[n]; return {deva: h.deva, iast: h.iast, orig: h.orig || {deva: h.deva, iast: h.iast}}; },
+  valid: (deva, iast) => !/^[ऀ-ॿ\u200c\u200d() \-]{1,60}$/.test(deva) ? 'The first field must be the headword in Devanāgarī.'
+    : !iast || iast.length > 60 || /[ऀ-ॿ]/.test(iast) ? 'The second field must be the headword in roman transliteration.' : '',
+  apply: applyFix,
+  refresh: id => { const keep = $('#list').scrollTop; run(); $('#list').scrollTop = keep; if(mode !== 'about') showEntry(id || current.id, $('#q').value); }});
 </script>
 </body>
 </html>
