@@ -9,6 +9,12 @@ Searchable concordances of reference works on Indian materia medica, built from 
 
 Each glossary folder has its own README describing what the data contains, how it was made and how reliable it is.
 
+## Corrections
+
+Each search page has a **✎ correct** button beside every headword. Editors with write access to this repository can correct a
+reading there; the page commits it to `docs/<work>/corrections.json`. Run `python3 apply_corrections.py` to write the
+corrections into the data files as well. Other readers: please open an issue.
+
 ## Licences
 
 - Code (`*/pipeline/`, `docs/`): [MIT](LICENSE)
